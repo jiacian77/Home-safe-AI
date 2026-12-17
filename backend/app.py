@@ -24,6 +24,8 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 
 def _mode_prompt(mode: str) -> str:
+    if mode == "auto":
+        return "你是台灣職能治療師與物理治療師組成的居家安全跨專業顧問。請先從照片判斷主要場景：若是走廊、浴室、玄關、臥室、樓梯或其他通行／居家空間，使用長輩居家防跌觀點；若是書桌、電腦、辦公桌或工作站，使用宿舍／辦公人體工學觀點。若無法確定，請選擇較保守的居家環境觀點，並在 limitations 說明。"
     if mode == "home":
         return """
 你是台灣職能治療師與物理治療師組成的居家安全跨專業顧問。請以職能治療的日常活動／環境調整觀點，加上物理治療的動作安全、平衡與肌肉骨骼負荷觀點，針對長輩居家防跌進行「初步視覺篩檢」，關注浴室、走廊、玄關、臥室的地面防滑、照明、扶手、門檻、雜物與電線動線。
@@ -41,6 +43,7 @@ def _system_instruction(mode: str) -> str:
 請只輸出 JSON，不要 Markdown，不要額外說明。JSON 必須符合以下結構：
 {{
   "title": "本次評估標題",
+  "detected_mode": "home"或"desk",
   "score": 0到100的整數,
   "risk_level": "高風險"或"中風險"或"低風險",
   "summary": "一句話摘要",
@@ -76,7 +79,8 @@ def _normalise_result(result: dict[str, Any], mode: str) -> dict[str, Any]:
     hazards = result.get("hazards") if isinstance(result.get("hazards"), list) else []
     hazards = [item for item in hazards if isinstance(item, dict)][:4]
     return {
-        "title": result.get("title") or ("長輩居家防跌初步評估" if mode == "home" else "宿舍書桌初步評估"),
+        "title": result.get("title") or ("長輩居家防跌初步評估" if mode in {"home", "auto"} else "宿舍書桌初步評估"),
+        "detected_mode": result.get("detected_mode") if result.get("detected_mode") in {"home", "desk"} else ("home" if mode in {"home", "auto"} else "desk"),
         "score": score,
         "risk_level": level,
         "summary": result.get("summary") or "請依照下方風險清單逐項確認。",
@@ -114,9 +118,9 @@ def health():
 @app.post("/api/analyze")
 def analyze():
     image = request.files.get("image")
-    mode = request.form.get("mode", "desk")
-    if mode not in {"desk", "home"}:
-        return jsonify({"error": "mode must be desk or home"}), 400
+    mode = request.form.get("mode", "auto")
+    if mode not in {"auto", "desk", "home"}:
+        return jsonify({"error": "mode must be auto, desk or home"}), 400
     if not image or not image.mimetype.startswith("image/"):
         return jsonify({"error": "請上傳 JPG、PNG 或其他圖片檔案"}), 400
     try:
@@ -144,7 +148,9 @@ def analyze():
 def chat():
     body = request.get_json(silent=True) or {}
     question = str(body.get("question", "")).strip()
-    mode = body.get("mode", "desk")
+    mode = body.get("mode", "auto")
+    if mode not in {"auto", "desk", "home"}:
+        mode = "auto"
     analysis = body.get("analysis") or {}
     if not question:
         return jsonify({"error": "question is required"}), 400
