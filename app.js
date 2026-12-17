@@ -73,10 +73,24 @@ function setResult(score, isImproved = false) {
   renderRisks(isImproved ? data.risks.map((risk, i) => i === 0 ? [risk[0], '主要項目已改善，請持續維持。', '已改善'] : risk) : data.risks);
 }
 
+function setWaitingResult() {
+  const data = datasets[currentMode];
+  scoreValue.textContent = '—';
+  resultTitle.textContent = '等待照片';
+  riskBadge.textContent = '尚未分析';
+  riskBadge.className = 'result-badge';
+  scoreMessage.textContent = '請先選擇一張環境照片，分析結果會顯示在這裡。';
+  riskList.innerHTML = '<div class="empty-result">選擇照片後，這裡會顯示 AI 辨識到的風險項目。</div>';
+}
+
 function renderMode() {
   const data = datasets[currentMode];
   uploadHint.textContent = data.prompt;
-  setResult(analyzed ? data.improvedScore : data.sampleScore, analyzed);
+  if (analyzed) {
+    setResult(data.improvedScore, true);
+  } else {
+    setWaitingResult();
+  }
 }
 
 modeButtons.forEach(button => button.addEventListener('click', () => {
@@ -105,6 +119,8 @@ uploadZone.addEventListener('drop', event => handlePhoto(event.dataTransfer.file
 function handlePhoto(file) {
   if (!file || !file.type.startsWith('image/')) return;
   selectedFile = file;
+  analyzed = false;
+  currentAnalysis = null;
   if (photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl = URL.createObjectURL(file);
   uploadZone.classList.add('has-photo');
@@ -119,6 +135,9 @@ function handlePhoto(file) {
   uploadZone.append(preview, overlay);
   uploadTitle.textContent = '照片已載入';
   uploadHint.textContent = file.name;
+  analyzeButton.disabled = false;
+  analyzeButton.innerHTML = '開始分析 <span>✦</span>';
+  setWaitingResult();
 }
 
 analyzeButton.addEventListener('click', () => {
@@ -178,7 +197,8 @@ resetButton.addEventListener('click', () => {
   uploadHint.textContent = datasets[currentMode].prompt;
   photoInput.value = '';
   analyzeButton.innerHTML = '開始分析 <span>✦</span>';
-  setResult(datasets[currentMode].sampleScore);
+  analyzeButton.disabled = true;
+  setWaitingResult();
 });
 
 const cannedReplies = [
