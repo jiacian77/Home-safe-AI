@@ -5,9 +5,11 @@ services:
     buildCommand: pip install -r backend/requirements.txt
     startCommand: gunicorn --chdir backend app:app
     envVars:
-      - key: GEMINI_API_KEY
+      - key: CGU_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+      - key: CGU_BASE_URL
+        value: https://air.cgu.edu.tw/cgullmapi/v1
+      - key: CGU_MODEL
+        value: gemma-4-26b-a4b-it
       - key: ALLOWED_ORIGINS
         value: https://jiacian77.github.io,http://localhost:8000,http://127.0.0.1:8000
