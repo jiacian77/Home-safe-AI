@@ -9,6 +9,7 @@ const riskBadge = document.getElementById('riskBadge');
 const scoreValue = document.getElementById('scoreValue');
 const scoreMessage = document.getElementById('scoreMessage');
 const riskList = document.getElementById('riskList');
+const analysisSourceNote = document.getElementById('analysisSourceNote');
 const habitInsight = document.getElementById('habitInsight');
 const habitList = document.getElementById('habitList');
 const uploadTitle = document.getElementById('uploadTitle');
@@ -65,9 +66,21 @@ const datasets = {
 function renderRisks(items) {
   riskList.innerHTML = items.map((risk, index) => {
     const name = Array.isArray(risk) ? risk[0] : risk.name;
-    const reason = Array.isArray(risk) ? risk[1] : risk.reason;
+    const reason = Array.isArray(risk) ? risk[1] : risk.evidence || risk.reason;
     const priority = Array.isArray(risk) ? risk[2] : (risk.priority || '建議');
-    return `<div class="risk-item"><span class="risk-index">${index + 1}</span><div><h4>${name}</h4><p>${reason}</p></div><span class="risk-level ${priority === '建議' || priority === '已改善' ? 'good' : ''}">${priority}</span></div>`;
+    if (Array.isArray(risk)) return `<div class="risk-item"><span class="risk-index">${index + 1}</span><div><h4>${escapeHtml(name)}</h4><p>${escapeHtml(reason)}</p></div><span class="risk-level ${priority === '建議' || priority === '已改善' ? 'good' : ''}">${escapeHtml(priority)}</span></div>`;
+    return `<div class="risk-item risk-item-detailed">
+      <span class="risk-index">${index + 1}</span>
+      <div class="risk-detail-body">
+        <div class="risk-detail-title"><h4>${escapeHtml(name)}</h4><span class="risk-level ${priority === '建議' ? 'good' : ''}">${escapeHtml(priority)}</span></div>
+        <p><b>位置：</b>${escapeHtml(risk.location || '未能確認')}</p>
+        <p><b>看到：</b>${escapeHtml(reason || '照片資訊不足')}</p>
+        <p><b>為什麼：</b>${escapeHtml(risk.why_it_matters || '需要現場確認')}</p>
+        <p class="risk-action"><b>現在可做：</b>${escapeHtml(risk.action_now || '請補拍更清楚的照片')}</p>
+        <p class="risk-verify"><b>仍需確認：</b>${escapeHtml(risk.verify || '實際尺寸與穩固度')}</p>
+      </div>
+      <span class="risk-confidence">${escapeHtml(risk.confidence || '低信心')}</span>
+    </div>`;
   }).join('');
 }
 
@@ -123,6 +136,7 @@ function displayAnalysis(result) {
   scoreValue.textContent = result.score;
   resultTitle.textContent = result.title;
   scoreMessage.textContent = result.summary;
+  analysisSourceNote.textContent = result.limitations || '';
   riskBadge.textContent = result.risk_level;
   riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
   renderRisks(result.hazards || []);
@@ -219,7 +233,10 @@ function buildDemoAnalysis(stats) {
     score,
     risk_level: riskLevel,
     summary: `展示模式已依這張照片的亮度、色彩與影像細節產生初步結果（${score} 分）。請把它當作操作示範，不是醫療診斷。`,
-    hazards: hazards.slice(0, 3),
+    hazards: hazards.slice(0, 3).map((item, index) => ({
+      name: item[0], location: index === 0 ? '照片整體或主要動線' : '照片中可見的相關區域', evidence: item[1],
+      why_it_matters: '僅能作為初步篩檢線索，實際影響需現場確認。', action_now: item[1], priority: item[2], confidence: '低信心', verify: '請補拍近照並確認實際尺寸、照度與穩固度。'
+    })),
     zero_cost_tips: detectedMode === 'home'
       ? ['開啟或補強主要動線照明', '將常用物品移到不必彎腰的位置', '清空走道並把電線固定在牆邊']
       : ['調整螢幕與視線高度', '將檯燈移至慣用手對側', '把線材固定在桌邊並離開腳部活動區'],
@@ -243,6 +260,7 @@ function setWaitingResult() {
   riskBadge.className = 'result-badge';
   scoreMessage.textContent = '請先選擇一張環境照片，分析結果會顯示在這裡。';
   riskList.innerHTML = '<div class="empty-result">選擇照片後，這裡會顯示 AI 辨識到的風險項目。</div>';
+  analysisSourceNote.textContent = '';
   renderHabitInsights([]);
 }
 
