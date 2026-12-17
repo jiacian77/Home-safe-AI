@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="安居 AI HomeSafe AI：以多模態視覺模型輔助居家環境與人體工學風險篩檢。" />
+  <title>安居 AI HomeSafe AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="安居 AI 首頁">
+      <span class="brand-mark" aria-hidden="true">⌂</span>
+      <span><b>安居 AI</b><small>HomeSafe AI</small></span>
+    </a>
+    <nav class="top-nav" aria-label="主要導覽">
+      <a href="#scanner">開始健檢</a>
+      <a href="#how-it-works">怎麼運作</a>
+      <a href="#ethics">使用提醒</a>
+    </nav>
+    <a class="header-cta" href="#scanner">立即體驗 <span>↗</span></a>
+  </header>
+
+  <main id="top">
+    <section class="hero page-wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse-dot"></span> OT-informed visual safety screening</p>
+        <h1>讓每一個<br /><em>生活角落</em>都更安心</h1>
+        <p class="hero-lead">用一張照片，快速看見居家環境與工作站裡容易被忽略的風險。安居 AI 結合多模態視覺理解與職能治療評估原則，提供可立即執行的改善建議。</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#scanner">開始照片健檢 <span>↘</span></a>
+          <a class="text-link" href="#how-it-works">了解系統原理 <span>→</span></a>
+        </div>
+        <div class="hero-proof">
+          <div class="avatar-stack" aria-hidden="true"><i>吳</i><i>AI</i><i>OT</i></div>
+          <p><strong>課程期末專題</strong><br />長庚大學 人工智慧學系 · B1528004</p>
+        </div>
+      </div>
+      <div class="hero-visual" aria-label="安居 AI 產品示意">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="hero-card hero-card-main">
+          <div class="mini-top"><span class="mini-label">HOME CHECK</span><span class="mini-status">● LIVE DEMO</span></div>
+          <div class="hero-score"><span>安全評分</span><strong>84</strong><small>/100</small></div>
+          <div class="score-track"><i></i></div>
+          <div class="hero-tags"><span class="tag tag-green">低風險</span><span>宿舍書桌模式</span></div>
+          <div class="mini-divider"></div>
+          <div class="mini-row"><span class="tiny-icon icon-green">✓</span><span>螢幕高度已改善</span><b>OK</b></div>
+          <div class="mini-row"><span class="tiny-icon icon-amber">!</span><span>電線仍需整理</span><b>提醒</b></div>
+          <div class="mini-row"><span class="tiny-icon icon-green">✓</span><span>照明方向適當</span><b>OK</b></div>
+        </div>
+        <div class="floating-card floating-card-a"><span class="float-icon">✦</span><div><b>視覺 AI</b><small>多模態理解</small></div></div>
+        <div class="floating-card floating-card-b"><span class="float-icon">↗</span><div><b>+32 分</b><small>改善後提升</small></div></div>
+        <div class="hero-spark spark-one">✦</div><div class="hero-spark spark-two">✧</div>
+      </div>
+    </section>
+
+    <section class="stat-strip page-wrap" aria-label="專題重點">
+      <div><strong>2</strong><span>評估模式</span></div><div><strong>4</strong><span>核心功能</span></div><div><strong>0–100</strong><span>安全評分</span></div><div><strong>1 張</strong><span>照片即可開始</span></div>
+    </section>
+
+    <section id="scanner" class="scanner-section page-wrap">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 · PHOTO CHECK</p><h2>把相機交給安居 AI</h2></div>
+        <p class="section-note">展演版本使用本機示範資料，不會將照片上傳或儲存。正式版可串接 Flask + Gemini Vision API。</p>
+      </div>
+      <div class="scanner-layout">
+        <div class="scanner-panel">
+          <div class="mode-switch" role="tablist" aria-label="評估模式">
+            <button class="mode-button active" data-mode="desk" role="tab" aria-selected="true"><span class="mode-icon">▦</span><span><b>宿舍／辦公</b><small>人體工學模式</small></span></button>
+            <button class="mode-button" data-mode="home" role="tab" aria-selected="false"><span class="mode-icon">⌂</span><span><b>長輩居家</b><small>防跌健檢模式</small></span></button>
+          </div>
+          <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-label="上傳照片">
+            <input id="photoInput" type="file" accept="image/*" hidden />
+            <div class="upload-illustration"><span>＋</span></div>
+            <h3 id="uploadTitle">拖曳照片到這裡</h3>
+            <p id="uploadHint">或點擊選擇一張書桌、工作站照片</p>
+            <button class="button button-dark" id="choosePhoto" type="button">選擇照片 <span>↗</span></button>
+            <small>支援 JPG、PNG · 建議拍攝完整角落</small>
+          </div>
+          <div class="privacy-note"><span>⌁</span><span><b>隱私提醒</b> 請先避開人臉、證件、住址等敏感資訊。</span></div>
+        </div>
+        <div class="result-panel" id="resultPanel">
+          <div class="result-top"><div><p class="eyebrow">ANALYSIS PREVIEW</p><h3 id="resultTitle">宿舍書桌初步評估</h3></div><span class="result-badge" id="riskBadge">中風險</span></div>
+          <div class="score-summary"><div class="score-circle" id="scoreCircle"><span>安全總評</span><strong id="scoreValue">52</strong><small>／100</small></div><div class="score-copy"><p id="scoreMessage">空間有幾個可快速改善的風險點</p><div class="legend"><span><i class="legend-dot green"></i>低風險 80–100</span><span><i class="legend-dot amber"></i>中風險 60–79</span><span><i class="legend-dot red"></i>高風險 0–59</span></div></div></div>
+          <div class="result-divider"></div>
+          <div class="risk-list" id="riskList"></div>
+          <div class="result-actions"><button class="button button-primary full-width" id="analyzeButton">開始分析 <span>✦</span></button><button class="button button-ghost" id="resetButton" type="button">重新選擇照片</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-section page-wrap">
+      <div class="section-heading"><div><p class="eyebrow">02 · HOW IT WORKS</p><h2>把專業判斷變成<br /><em>看得懂的下一步</em></h2></div><p class="section-note">安居 AI 不做醫療診斷，而是先把環境裡可觀察、可調整的線索整理出來，協助使用者做出更好的生活決策。</p></div>
+      <div class="process-line"><article><span class="process-num">01</span><div class="process-icon">⌁</div><h3>拍下環境</h3><p>從手機上傳浴室、走廊、玄關或工作站的照片。</p></article><div class="process-arrow">→</div><article><span class="process-num">02</span><div class="process-icon">✦</div><h3>視覺理解</h3><p>多模態模型依模式讀取動線、照明、支撐與姿勢線索。</p></article><div class="process-arrow">→</div><article><span class="process-num">03</span><div class="process-icon">↗</div><h3>得到下一步</h3><p>用 0–100 分、風險清單與分級建議，幫你開始改善。</p></article></div>
+      <div class="mode-explain"><div class="explain-block"><span class="explain-marker marker-green">A</span><div><h3>長輩居家防跌</h3><p>地面濕滑、扶手、夜間照明、門檻、雜物與電線動線。</p></div></div><div class="explain-block"><span class="explain-marker marker-purple">B</span><div><h3>宿舍／辦公人體工學</h3><p>螢幕高度、腰部支撐、檯燈方向、桌面與延長線安全。</p></div></div></div>
+    </section>
+
+    <section class="advice-section page-wrap">
+      <div class="advice-copy"><p class="eyebrow">03 · ACTIONABLE ADVICE</p><h2>從「看見問題」<br />走到「知道怎麼改」</h2><p>每一個風險點都會拆成零成本調整與低成本輔具兩個層次，讓改善可以從今天就開始，也符合租屋族與學生的使用情境。</p><a class="text-link" href="#scanner">用照片試試看 <span>→</span></a></div>
+      <div class="advice-card"><div class="advice-card-header"><span>建議優先順序</span><span class="tag tag-purple">範例結果</span></div><div class="advice-item"><span class="priority priority-one">1</span><div><h3>先把螢幕墊高</h3><p>零成本：用書本將筆電螢幕上緣調至接近視線高度。</p></div><span class="advice-arrow">↗</span></div><div class="advice-item"><span class="priority priority-two">2</span><div><h3>移動檯燈方向</h3><p>將光源放在慣用手對側，減少書寫時的手部陰影。</p></div><span class="advice-arrow">↗</span></div><div class="advice-item"><span class="priority priority-three">3</span><div><h3>整理桌下電線</h3><p>用束帶固定於桌邊，避免落入腳部活動區。</p></div><span class="advice-arrow">↗</span></div></div>
+    </section>
+
+    <section class="ask-section page-wrap"><div class="ask-heading"><p class="eyebrow">04 · AI ADVISOR</p><h2>還有問題？<br /><em>接著問就好</em></h2></div><div class="chat-card"><div class="chat-header"><div class="assistant-avatar">✦</div><div><b>安居 AI 顧問</b><small>根據本次影像結果提供延伸說明</small></div><span class="online-dot">● 線上</span></div><div class="chat-body"><div class="chat-bubble ai-bubble">你好！我可以根據剛才的照片，幫你比較改善優先順序、預算，或租屋情境的替代方案。</div><div class="quick-asks"><button data-question="我是租屋族，不能鑽牆怎麼辦？">租屋不能鑽牆</button><button data-question="預算 500 元內，最優先改善哪一項？">預算 500 元內</button><button data-question="還有哪些需要注意的地方？">還有其他風險嗎？</button></div><div class="chat-input-row"><input id="questionInput" placeholder="例如：預算 500 元內怎麼改善？" /><button id="askButton" type="button">送出 <span>↗</span></button></div><div id="chatReplies"></div></div></div></section>
+
+    <section id="ethics" class="ethics-section page-wrap"><div><p class="eyebrow">05 · RESPONSIBLE AI</p><h2>先說清楚，<br /><em>才值得被信任</em></h2></div><div class="ethics-copy"><p>安居 AI 是「預防性居家環境風險篩檢與衛教輔助工具」，不是醫療診斷或治療建議。單張 2D 照片無法準確測量摩擦係數、照度、家具穩固度或空間尺寸；若家中有高跌倒風險個案，仍應尋求專業職能治療師／物理治療師到宅評估。</p><div class="ethics-points"><span>不取代專業診斷</span><span>避免上傳敏感資訊</span><span>結果需由人判讀</span></div></div></section>
+  </main>
+
+  <footer class="site-footer"><div class="page-wrap footer-inner"><div class="brand"><span class="brand-mark">⌂</span><span><b>安居 AI</b><small>HomeSafe AI</small></span></div><p>人工智慧應用實務 · 長庚大學人工智慧學系<br />吳佳倩 B1528004 · 個人獨立專題</p><span class="footer-year">2026</span></div></footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
