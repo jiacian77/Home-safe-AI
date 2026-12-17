@@ -73,6 +73,110 @@ function setResult(score, isImproved = false) {
   renderRisks(isImproved ? data.risks.map((risk, i) => i === 0 ? [risk[0], '主要項目已改善，請持續維持。', '已改善'] : risk) : data.risks);
 }
 
+function displayAnalysis(result) {
+  currentAnalysis = result;
+  analyzed = true;
+  scoreValue.textContent = result.score;
+  resultTitle.textContent = result.title;
+  scoreMessage.textContent = result.summary;
+  riskBadge.textContent = result.risk_level;
+  riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
+  renderRisks(result.hazards || []);
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function imageStats(file) {
+  return new Promise(resolve => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      const size = 96;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0, size, size);
+      const pixels = context.getImageData(0, 0, size, size).data;
+      let luminance = 0;
+      let saturation = 0;
+      let darkPixels = 0;
+      let brightPixels = 0;
+      let edgeSum = 0;
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const index = (y * size + x) * 4;
+          const red = pixels[index];
+          const green = pixels[index + 1];
+          const blue = pixels[index + 2];
+          const max = Math.max(red, green, blue);
+          const min = Math.min(red, green, blue);
+          const light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+          luminance += light;
+          saturation += max ? (max - min) / max : 0;
+          if (light < 0.22) darkPixels += 1;
+          if (light > 0.82) brightPixels += 1;
+          if (x > 0) {
+            const previous = (y * size + x - 1) * 4;
+            const previousLight = (0.2126 * pixels[previous] + 0.7152 * pixels[previous + 1] + 0.0722 * pixels[previous + 2]) / 255;
+            edgeSum += Math.abs(light - previousLight);
+          }
+        }
+      }
+      URL.revokeObjectURL(objectUrl);
+      const count = size * size;
+      resolve({
+        luminance: luminance / count,
+        saturation: saturation / count,
+        darkRatio: darkPixels / count,
+        brightRatio: brightPixels / count,
+        edgeDensity: edgeSum / (size * (size - 1))
+      });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      const seed = (file.size + file.name.length * 97) % 1000;
+      resolve({ luminance: 0.55 + (seed % 20) / 100, saturation: 0.25, darkRatio: 0.15, brightRatio: 0.3, edgeDensity: (seed % 18) / 100 });
+    };
+    image.src = objectUrl;
+  });
+}
+
+function buildDemoAnalysis(stats) {
+  const data = datasets[currentMode];
+  const clutter = clamp(stats.edgeDensity * 3.2 + stats.saturation * 0.25, 0, 1);
+  const darkness = clamp(stats.darkRatio * 1.8 + (0.48 - stats.luminance), 0, 1);
+  const score = clamp(Math.round(92 - darkness * 35 - clutter * 22 - stats.saturation * 8), 35, 94);
+  const riskLevel = score >= 80 ? '低風險' : score >= 60 ? '中風險' : '高風險';
+  const darkRisk = currentMode === 'home'
+    ? ['照明與地面可見度', '照片整體偏暗，夜間或水氣環境仍需現場確認照明與防滑狀況。', '優先']
+    : ['照明與螢幕視線', '照片整體偏暗，建議確認螢幕反光、閱讀照明與頸部姿勢。', '優先'];
+  const clutterRisk = currentMode === 'home'
+    ? ['動線與雜物分布', '影像邊緣變化較多，請確認走道是否有雜物、門檻或電線造成絆倒風險。', '建議']
+    : ['桌面與線材動線', '影像細節較複雜，請確認桌下電線、物品與腳部活動區是否互相干擾。', '建議'];
+  const postureRisk = currentMode === 'home'
+    ? ['轉位與支撐點', '單張照片無法確認家具穩固度，起身、轉位與行走時請避免把不穩固物品當扶手。', '建議']
+    : ['姿勢與肌肉骨骼負荷', '請從側面再確認螢幕高度、座椅腰靠與手腕是否維持自然位置。', '建議'];
+  const hazards = [darkness > 0.28 ? darkRisk : postureRisk, clutter > 0.38 ? clutterRisk : postureRisk];
+  if (stats.saturation > 0.48) hazards.push(currentMode === 'home'
+    ? ['可能的濕滑或反光區域', '照片中有明顯高彩度或反光區，請現場確認是否為積水、磁磚反光或其他滑倒線索。', '建議']
+    : ['視覺干擾與反光', '畫面色彩或反光較強，請確認螢幕、檯燈與窗光是否造成閱讀或姿勢調整。', '建議']);
+  return {
+    title: data.title,
+    score,
+    risk_level: riskLevel,
+    summary: `展示模式已依這張照片的亮度、色彩與影像細節產生初步結果（${score} 分）。請把它當作操作示範，不是醫療診斷。`,
+    hazards: hazards.slice(0, 3),
+    zero_cost_tips: currentMode === 'home'
+      ? ['開啟或補強主要動線照明', '將常用物品移到不必彎腰的位置', '清空走道並把電線固定在牆邊']
+      : ['調整螢幕與視線高度', '將檯燈移至慣用手對側', '把線材固定在桌邊並離開腳部活動區'],
+    recommended_aids: currentMode === 'home' ? ['防滑貼條或防滑踏墊', '獨立式置物架', '請專業人員評估扶手'] : ['筆電支架或螢幕架', '人體工學腰靠', '桌邊理線器'],
+    limitations: '這是後端暫時無法連線時的瀏覽器展示分析，只使用照片的基本影像特徵，不等同 Gemini 視覺理解或專業現場評估。'
+  };
+}
+
 function setWaitingResult() {
   const data = datasets[currentMode];
   scoreValue.textContent = '—';
@@ -167,21 +271,12 @@ async function analyzeWithApi(file) {
     if (!response.ok) throw new Error('API response was not OK');
     const result = await response.json();
     if (result.error) throw new Error(result.error);
-    currentAnalysis = result;
-    analyzed = true;
-    scoreValue.textContent = result.score;
-    resultTitle.textContent = result.title;
-    scoreMessage.textContent = result.summary;
-    riskBadge.textContent = result.risk_level;
-    riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
-    renderRisks(result.hazards || []);
+    displayAnalysis(result);
   } catch (error) {
-    // Keep the poster-demo usable if Render is sleeping, unavailable, or not
-    // configured yet. No image is sent anywhere in this fallback path.
-    currentAnalysis = null;
-    analyzed = true;
-    setResult(datasets[currentMode].improvedScore, true);
-    scoreMessage.textContent = '目前使用展示模式；後端未連線，以下為示範結果';
+    // Do not show the same fixed score for every image. If the API is sleeping
+    // or unavailable, inspect only basic local pixels and label the result as
+    // a browser demo instead of pretending it came from Gemini.
+    displayAnalysis(buildDemoAnalysis(await imageStats(file)));
   }
 }
 
