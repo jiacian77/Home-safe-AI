@@ -48,10 +48,12 @@ def _system_instruction(mode: str) -> str:
   "risk_level": "高風險"或"中風險"或"低風險",
   "summary": "一句話摘要",
   "hazards": [{{"name":"風險名稱","reason":"影像依據與可能影響","priority":"優先"或"建議"}}],
+  "habit_insights": [{{"label":"可觀察的可能使用習慣","evidence":"照片中可見的證據與需要向本人確認的事項","confidence":"低信心"}}],
   "zero_cost_tips": ["零成本建議"],
   "recommended_aids": ["低成本輔具或改善方式"],
   "limitations": "一段限制與專業轉介提醒"
 }}
+habit_insights 最多 3 項，只能描述照片中的可觀察線索與可能使用方式，confidence 必須為「低信心」；禁止推測人格、性格、疾病、收入、身分或其他敏感特徵。
 hazards 最多 4 項；zero_cost_tips 與 recommended_aids 各最多 4 項。若照片資訊不足，請降低信心並在 limitations 說明。
 """
 
@@ -78,6 +80,8 @@ def _normalise_result(result: dict[str, Any], mode: str) -> dict[str, Any]:
         level = "低風險" if score >= 80 else "中風險" if score >= 60 else "高風險"
     hazards = result.get("hazards") if isinstance(result.get("hazards"), list) else []
     hazards = [item for item in hazards if isinstance(item, dict)][:4]
+    habit_insights = result.get("habit_insights") if isinstance(result.get("habit_insights"), list) else []
+    habit_insights = [{"label": str(item.get("label") or "可能的使用方式"), "evidence": str(item.get("evidence") or "請直接詢問使用者以確認實際習慣。"), "confidence": "低信心"} for item in habit_insights if isinstance(item, dict)][:3]
     return {
         "title": result.get("title") or ("長輩居家防跌初步評估" if mode in {"home", "auto"} else "宿舍書桌初步評估"),
         "detected_mode": result.get("detected_mode") if result.get("detected_mode") in {"home", "desk"} else ("home" if mode in {"home", "auto"} else "desk"),
@@ -85,6 +89,7 @@ def _normalise_result(result: dict[str, Any], mode: str) -> dict[str, Any]:
         "risk_level": level,
         "summary": result.get("summary") or "請依照下方風險清單逐項確認。",
         "hazards": hazards,
+        "habit_insights": habit_insights,
         "zero_cost_tips": [str(item) for item in result.get("zero_cost_tips", [])[:4]],
         "recommended_aids": [str(item) for item in result.get("recommended_aids", [])[:4]],
         "limitations": result.get("limitations") or "單張照片只能做初步篩檢，不能取代專業現場評估。",
