@@ -3,7 +3,9 @@ const uploadZone = document.getElementById('uploadZone');
 const photoInput = document.getElementById('photoInput');
 const choosePhoto = document.getElementById('choosePhoto');
 const analyzeButton = document.getElementById('analyzeButton');
-const resetButton = document.getElementById('resetButton');const demoButton = document.getElementById('demoButton') || { hidden: true, addEventListener() {} };
+const resetButton = document.getElementById('resetButton');
+// The offline-demo button is optional. Keep the real API flow working even if an older cached HTML page does not contain that button.
+const demoButton = document.getElementById('demoButton') || { hidden: true, addEventListener() {} };
 const resultTitle = document.getElementById('resultTitle');
 const riskBadge = document.getElementById('riskBadge');
 const scoreValue = document.getElementById('scoreValue');
@@ -149,18 +151,18 @@ function displayAnalysis(result) {
 function describeApiError(error, status, payload) {
   const detail = payload?.detail || payload?.error || error?.message || '未知錯誤';
   if (!navigator.onLine) return '目前裝置沒有網路連線，無法連到 Render 後端。';
-  if (status === 401 || status === 403 || /key|api.?key|permission|unauthor/i.test(detail)) return 'Gemini API 金鑰無效、權限不足或已過期，請到 Render Environment Variables 重新設定 GEMINI_API_KEY。';
-  if (status === 404 || /model|not found/i.test(detail)) return 'Gemini 模型不存在或目前 API 版本不支援，請在 Render 將 GEMINI_MODEL 改成可用模型。';
-  if (status === 429 || /quota|rate.?limit|resource exhausted/i.test(detail)) return 'Gemini API 額度已用完或請求過於頻繁，請稍後再試或檢查 Google AI Studio 額度。';
+  if (status === 401 || status === 403 || /key|api.?key|permission|unauthor/i.test(detail)) return 'CGU AIR API 金鑰無效、權限不足或已過期，請確認 Render 的 CGU_API_KEY 設定。';
+  if (status === 404 || /model|not found/i.test(detail)) return 'CGU AIR 模型不存在或目前 API 版本不支援，請確認 Render 的 CGU_MODEL 設定。';
+  if (status === 429 || /quota|rate.?limit|resource exhausted/i.test(detail)) return 'CGU AIR 額度已用完或請求過於頻繁，請稍後再試或檢查 CGU AIR 額度。';
   if (status >= 500 || /failed to fetch|network|cors|gateway/i.test(detail)) return 'Render 後端無法正常回應，可能正在喚醒、部署失敗或 CORS 設定不符。請查看 Render Logs。';
-  return `Gemini 分析失敗：${detail}`;
+  return `CGU AIR 分析失敗：${detail}`;
 }
 
 function showApiError(message) {
   currentAnalysis = null;
   analyzed = false;
   scoreValue.textContent = '—';
-  resultTitle.textContent = 'Gemini 連線失敗';
+  resultTitle.textContent = 'CGU AIR 連線失敗';
   riskBadge.textContent = '未完成分析';
   riskBadge.className = 'result-badge high';
   scoreMessage.textContent = message;
@@ -273,7 +275,7 @@ function buildDemoAnalysis(stats) {
       { label: '可能長時間使用工作站', evidence: '畫面呈現桌面、螢幕或工作區；實際使用時間與工作內容需由本人確認。', confidence: '低信心' },
       { label: stats.edgeDensity > 0.08 ? '可能有多物品同時取用的需求' : '可能偏好保留清楚桌面', evidence: '只能描述照片中的物品分布，不能據此判定個性或整潔程度。', confidence: '低信心' }
     ],
-    limitations: '這是後端暫時無法連線時的瀏覽器展示分析，只使用照片的基本影像特徵，不等同 Gemini 視覺理解或專業現場評估。'
+    limitations: '這是後端暫時無法連線時的瀏覽器展示分析，只使用照片的基本影像特徵，不等同 CGU AIR 視覺理解或專業現場評估。'
   };
 }
 
@@ -390,7 +392,7 @@ demoButton.addEventListener('click', async () => {
   if (!selectedFile) return;
   demoButton.hidden = true;
   displayAnalysis(buildDemoAnalysis(await imageStats(selectedFile)));
-  analysisSourceNote.textContent = '離線展示模式：未使用 Gemini，只使用照片基本影像特徵，不能代表真正的視覺辨識。';
+  analysisSourceNote.textContent = '離線展示模式：未使用 CGU AIR，只使用照片基本影像特徵，不能代表真正的視覺辨識。';
 });
 
 resetButton.addEventListener('click', () => {
