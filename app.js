@@ -17,7 +17,7 @@ const questionInput = document.getElementById('questionInput');
 const askButton = document.getElementById('askButton');
 const chatReplies = document.getElementById('chatReplies');
 
-let currentMode = 'desk';
+let currentMode = 'auto';
 let photoUrl = null;
 let analyzed = false;
 let selectedFile = null;
@@ -28,6 +28,12 @@ let currentAnalysis = null;
 const API_BASE_URL = window.HOMESAFE_API_URL || 'https://homesafe-ai-api.onrender.com';
 
 const datasets = {
+  auto: {
+    title: '智慧環境初步評估',
+    prompt: '或點擊選擇浴室、走廊、玄關或書桌照片',
+    message: '系統會依照片中的場景線索選擇較合適的評估觀點',
+    risks: []
+  },
   desk: {
     title: '宿舍書桌初步評估',
     prompt: '或點擊選擇一張書桌、工作站照片',
@@ -87,6 +93,20 @@ function renderHabitInsights(items) {
     </div>`).join('');
 }
 
+function defaultHabitInsights(mode) {
+  if (mode === 'home') return [
+    { label: '可能需要頻繁使用這個動線', evidence: '畫面呈現居家通行或轉位空間；實際使用頻率仍需由本人確認。' },
+    { label: '可能需要留意夜間照明', evidence: '居家動線的使用時段與照明需求仍應直接詢問本人確認。' }
+  ];
+  if (mode === 'desk') return [
+    { label: '可能長時間使用工作站', evidence: '畫面呈現桌面、螢幕或工作區；實際使用時間與工作內容需由本人確認。' },
+    { label: '可能需要同時取用多項物品', evidence: '只能描述照片中的物品分布，不能據此判定個性或整潔程度。' }
+  ];
+  return [
+    { label: '照片呈現一個日常生活空間', evidence: '可見線索不足以確認實際使用頻率、習慣或個人特質，請直接詢問使用者。' }
+  ];
+}
+
 function setResult(score, isImproved = false) {
   const data = datasets[currentMode];
   scoreValue.textContent = score;
@@ -106,7 +126,9 @@ function displayAnalysis(result) {
   riskBadge.textContent = result.risk_level;
   riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
   renderRisks(result.hazards || []);
-  renderHabitInsights(result.habit_insights || []);
+  renderHabitInsights((result.habit_insights && result.habit_insights.length)
+    ? result.habit_insights
+    : defaultHabitInsights(result.detected_mode || currentMode));
 }
 
 function clamp(value, min, max) {
@@ -157,48 +179,52 @@ function imageStats(file) {
         saturation: saturation / count,
         darkRatio: darkPixels / count,
         brightRatio: brightPixels / count,
-        edgeDensity: edgeSum / (size * (size - 1))
+        edgeDensity: edgeSum / (size * (size - 1)),
+        aspectRatio: image.height / image.width
       });
     };
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl);
       const seed = (file.size + file.name.length * 97) % 1000;
-      resolve({ luminance: 0.55 + (seed % 20) / 100, saturation: 0.25, darkRatio: 0.15, brightRatio: 0.3, edgeDensity: (seed % 18) / 100 });
+      resolve({ luminance: 0.55 + (seed % 20) / 100, saturation: 0.25, darkRatio: 0.15, brightRatio: 0.3, edgeDensity: (seed % 18) / 100, aspectRatio: 1 });
     };
     image.src = objectUrl;
   });
 }
 
 function buildDemoAnalysis(stats) {
-  const data = datasets[currentMode];
+  const detectedMode = currentMode === 'auto'
+    ? (stats.aspectRatio > 1.15 || stats.edgeDensity < 0.055 ? 'home' : 'desk')
+    : currentMode;
+  const data = datasets[detectedMode];
   const clutter = clamp(stats.edgeDensity * 3.2 + stats.saturation * 0.25, 0, 1);
   const darkness = clamp(stats.darkRatio * 1.8 + (0.48 - stats.luminance), 0, 1);
   const score = clamp(Math.round(92 - darkness * 35 - clutter * 22 - stats.saturation * 8), 35, 94);
   const riskLevel = score >= 80 ? '低風險' : score >= 60 ? '中風險' : '高風險';
-  const darkRisk = currentMode === 'home'
+  const darkRisk = detectedMode === 'home'
     ? ['照明與地面可見度', '照片整體偏暗，夜間或水氣環境仍需現場確認照明與防滑狀況。', '優先']
     : ['照明與螢幕視線', '照片整體偏暗，建議確認螢幕反光、閱讀照明與頸部姿勢。', '優先'];
-  const clutterRisk = currentMode === 'home'
+  const clutterRisk = detectedMode === 'home'
     ? ['動線與雜物分布', '影像邊緣變化較多，請確認走道是否有雜物、門檻或電線造成絆倒風險。', '建議']
     : ['桌面與線材動線', '影像細節較複雜，請確認桌下電線、物品與腳部活動區是否互相干擾。', '建議'];
-  const postureRisk = currentMode === 'home'
+  const postureRisk = detectedMode === 'home'
     ? ['轉位與支撐點', '單張照片無法確認家具穩固度，起身、轉位與行走時請避免把不穩固物品當扶手。', '建議']
     : ['姿勢與肌肉骨骼負荷', '請從側面再確認螢幕高度、座椅腰靠與手腕是否維持自然位置。', '建議'];
   const hazards = [darkness > 0.28 ? darkRisk : postureRisk, clutter > 0.38 ? clutterRisk : postureRisk];
-  if (stats.saturation > 0.48) hazards.push(currentMode === 'home'
+  if (stats.saturation > 0.48) hazards.push(detectedMode === 'home'
     ? ['可能的濕滑或反光區域', '照片中有明顯高彩度或反光區，請現場確認是否為積水、磁磚反光或其他滑倒線索。', '建議']
     : ['視覺干擾與反光', '畫面色彩或反光較強，請確認螢幕、檯燈與窗光是否造成閱讀或姿勢調整。', '建議']);
   return {
-    title: data.title,
+    title: currentMode === 'auto' ? '智慧環境初步評估' : data.title,
     score,
     risk_level: riskLevel,
     summary: `展示模式已依這張照片的亮度、色彩與影像細節產生初步結果（${score} 分）。請把它當作操作示範，不是醫療診斷。`,
     hazards: hazards.slice(0, 3),
-    zero_cost_tips: currentMode === 'home'
+    zero_cost_tips: detectedMode === 'home'
       ? ['開啟或補強主要動線照明', '將常用物品移到不必彎腰的位置', '清空走道並把電線固定在牆邊']
       : ['調整螢幕與視線高度', '將檯燈移至慣用手對側', '把線材固定在桌邊並離開腳部活動區'],
-    recommended_aids: currentMode === 'home' ? ['防滑貼條或防滑踏墊', '獨立式置物架', '請專業人員評估扶手'] : ['筆電支架或螢幕架', '人體工學腰靠', '桌邊理線器'],
-    habit_insights: currentMode === 'home' ? [
+    detected_mode: detectedMode,
+    habit_insights: detectedMode === 'home' ? [
       { label: '可能需要頻繁使用這個動線', evidence: '畫面呈現居家通行或轉位空間；實際使用頻率仍需由本人確認。', confidence: '低信心' },
       { label: stats.darkRatio > 0.22 ? '可能有夜間照明需求' : '可能偏好明亮動線', evidence: '根據照片明暗提出環境需求線索，不能代表個人偏好或性格。', confidence: '低信心' }
     ] : [
@@ -298,7 +324,7 @@ analyzeButton.addEventListener('click', () => {
 async function analyzeWithApi(file) {
   const formData = new FormData();
   formData.append('image', file);
-  formData.append('mode', currentMode);
+    formData.append('mode', currentMode);
   try {
     const response = await fetch(`${API_BASE_URL}/api/analyze`, { method: 'POST', body: formData });
     if (!response.ok) throw new Error('API response was not OK');
