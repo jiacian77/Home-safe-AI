@@ -4,6 +4,7 @@ const photoInput = document.getElementById('photoInput');
 const choosePhoto = document.getElementById('choosePhoto');
 const analyzeButton = document.getElementById('analyzeButton');
 const resetButton = document.getElementById('resetButton');
+const demoButton = document.getElementById('demoButton');
 const resultTitle = document.getElementById('resultTitle');
 const riskBadge = document.getElementById('riskBadge');
 const scoreValue = document.getElementById('scoreValue');
@@ -23,6 +24,7 @@ let photoUrl = null;
 let analyzed = false;
 let selectedFile = null;
 let currentAnalysis = null;
+let lastApiError = null;
 
 // Set this to your Render URL after deploying the backend. Until then the
 // website automatically keeps using the local exhibition/demo result.
@@ -143,6 +145,30 @@ function displayAnalysis(result) {
   renderHabitInsights((result.habit_insights && result.habit_insights.length)
     ? result.habit_insights
     : defaultHabitInsights(result.detected_mode || currentMode));
+}
+
+function describeApiError(error, status, payload) {
+  const detail = payload?.detail || payload?.error || error?.message || '未知錯誤';
+  if (!navigator.onLine) return '目前裝置沒有網路連線，無法連到 Render 後端。';
+  if (status === 401 || status === 403 || /key|api.?key|permission|unauthor/i.test(detail)) return 'Gemini API 金鑰無效、權限不足或已過期，請到 Render Environment Variables 重新設定 GEMINI_API_KEY。';
+  if (status === 404 || /model|not found/i.test(detail)) return 'Gemini 模型不存在或目前 API 版本不支援，請在 Render 將 GEMINI_MODEL 改成可用模型。';
+  if (status === 429 || /quota|rate.?limit|resource exhausted/i.test(detail)) return 'Gemini API 額度已用完或請求過於頻繁，請稍後再試或檢查 Google AI Studio 額度。';
+  if (status >= 500 || /failed to fetch|network|cors|gateway/i.test(detail)) return 'Render 後端無法正常回應，可能正在喚醒、部署失敗或 CORS 設定不符。請查看 Render Logs。';
+  return `Gemini 分析失敗：${detail}`;
+}
+
+function showApiError(message) {
+  currentAnalysis = null;
+  analyzed = false;
+  scoreValue.textContent = '—';
+  resultTitle.textContent = 'Gemini 連線失敗';
+  riskBadge.textContent = '未完成分析';
+  riskBadge.className = 'result-badge high';
+  scoreMessage.textContent = message;
+  riskList.innerHTML = '<div class="empty-result">這不是照片分析結果。請先修正 API 連線，再重新分析。</div>';
+  analysisSourceNote.textContent = `API 位址：${API_BASE_URL}`;
+  renderHabitInsights([]);
+  demoButton.hidden = false;
 }
 
 function clamp(value, min, max) {
@@ -342,20 +368,31 @@ analyzeButton.addEventListener('click', () => {
 async function analyzeWithApi(file) {
   const formData = new FormData();
   formData.append('image', file);
-    formData.append('mode', currentMode);
+  formData.append('mode', currentMode);
   try {
     const response = await fetch(`${API_BASE_URL}/api/analyze`, { method: 'POST', body: formData });
-    if (!response.ok) throw new Error('API response was not OK');
     const result = await response.json();
-    if (result.error) throw new Error(result.error);
+    if (!response.ok || result.error) {
+      const error = new Error(result.error || `HTTP ${response.status}`);
+      error.status = response.status;
+      error.payload = result;
+      throw error;
+    }
+    lastApiError = null;
+    demoButton.hidden = true;
     displayAnalysis(result);
   } catch (error) {
-    // Do not show the same fixed score for every image. If the API is sleeping
-    // or unavailable, inspect only basic local pixels and label the result as
-    // a browser demo instead of pretending it came from Gemini.
-    displayAnalysis(buildDemoAnalysis(await imageStats(file)));
+    lastApiError = error;
+    showApiError(describeApiError(error, error.status, error.payload));
   }
 }
+
+demoButton.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  demoButton.hidden = true;
+  displayAnalysis(buildDemoAnalysis(await imageStats(selectedFile)));
+  analysisSourceNote.textContent = '離線展示模式：未使用 Gemini，只使用照片基本影像特徵，不能代表真正的視覺辨識。';
+});
 
 resetButton.addEventListener('click', () => {
   analyzed = false;
@@ -370,6 +407,7 @@ resetButton.addEventListener('click', () => {
   photoInput.value = '';
   analyzeButton.innerHTML = '開始分析 <span>✦</span>';
   analyzeButton.disabled = true;
+  demoButton.hidden = true;
   setWaitingResult();
 });
 
