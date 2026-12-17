@@ -16,10 +16,9 @@ app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 allowed_origins = os.getenv(
     "ALLOWED_ORIGINS",
     "https://jiacian77.github.io,http://localhost:8000,http://127.0.0.1:8000",
-)
-CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in allowed_origins.split(",")]}})
+)CORS(app, resources={r"/api/*": {"origins": [origin.strip() for origin in allowed_origins.split(",")]}})
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 
