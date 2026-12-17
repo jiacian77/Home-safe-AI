@@ -90,6 +90,18 @@
           <div class="score-summary"><div class="score-circle" id="scoreCircle"><span>安全總評</span><strong id="scoreValue">—</strong><small>／100</small></div><div class="score-copy"><p id="scoreMessage">請先選擇一張環境照片，分析結果會顯示在這裡。</p><div class="legend"><span><i class="legend-dot green"></i>低風險 80–100</span><span><i class="legend-dot amber"></i>中風險 60–79</span><span><i class="legend-dot red"></i>高風險 0–59</span></div></div></div>
           <div class="result-divider"></div>
           <div class="risk-list" id="riskList"></div>
+          <div class="habit-insight" id="habitInsight" hidden>
+            <div class="habit-insight-heading">
+              <span class="habit-icon">⌁</span>
+              <div>
+                <p class="eyebrow">OBSERVABLE HABITS</p>
+                <h3>生活習慣線索</h3>
+              </div>
+            </div>
+            <p class="habit-intro">只根據照片中可見的空間線索，推測可能的使用方式；不判定性格，也不代表個人身分或醫療狀態。</p>
+            <div class="habit-list" id="habitList"></div>
+            <p class="habit-disclaimer">提醒：這是低信心的環境線索，不是人格分析。若要確認生活需求，請直接詢問使用者。</p>
+          </div>
           <div class="result-actions"><button class="button button-primary full-width" id="analyzeButton" disabled>請先選擇照片 <span>✦</span></button><button class="button button-ghost" id="resetButton" type="button">重新選擇照片</button></div>
         </div>
       </div>

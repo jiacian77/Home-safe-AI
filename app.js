@@ -9,6 +9,8 @@ const riskBadge = document.getElementById('riskBadge');
 const scoreValue = document.getElementById('scoreValue');
 const scoreMessage = document.getElementById('scoreMessage');
 const riskList = document.getElementById('riskList');
+const habitInsight = document.getElementById('habitInsight');
+const habitList = document.getElementById('habitList');
 const uploadTitle = document.getElementById('uploadTitle');
 const uploadHint = document.getElementById('uploadHint');
 const questionInput = document.getElementById('questionInput');
@@ -63,6 +65,28 @@ function renderRisks(items) {
   }).join('');
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+  }[character]));
+}
+
+function renderHabitInsights(items) {
+  const insights = Array.isArray(items) ? items.filter(item => item && (item.label || item.evidence)).slice(0, 3) : [];
+  if (!insights.length) {
+    habitInsight.hidden = true;
+    habitList.replaceChildren();
+    return;
+  }
+  habitInsight.hidden = false;
+  habitList.innerHTML = insights.map(item => `
+    <div class="habit-item">
+      <span class="habit-item-mark">⌁</span>
+      <div><h4>${escapeHtml(item.label || '可能的使用方式')}</h4><p>${escapeHtml(item.evidence || '請直接詢問使用者以確認實際習慣。')}</p></div>
+      <span>低信心</span>
+    </div>`).join('');
+}
+
 function setResult(score, isImproved = false) {
   const data = datasets[currentMode];
   scoreValue.textContent = score;
@@ -82,6 +106,7 @@ function displayAnalysis(result) {
   riskBadge.textContent = result.risk_level;
   riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
   renderRisks(result.hazards || []);
+  renderHabitInsights(result.habit_insights || []);
 }
 
 function clamp(value, min, max) {
@@ -173,6 +198,13 @@ function buildDemoAnalysis(stats) {
       ? ['開啟或補強主要動線照明', '將常用物品移到不必彎腰的位置', '清空走道並把電線固定在牆邊']
       : ['調整螢幕與視線高度', '將檯燈移至慣用手對側', '把線材固定在桌邊並離開腳部活動區'],
     recommended_aids: currentMode === 'home' ? ['防滑貼條或防滑踏墊', '獨立式置物架', '請專業人員評估扶手'] : ['筆電支架或螢幕架', '人體工學腰靠', '桌邊理線器'],
+    habit_insights: currentMode === 'home' ? [
+      { label: '可能需要頻繁使用這個動線', evidence: '畫面呈現居家通行或轉位空間；實際使用頻率仍需由本人確認。', confidence: '低信心' },
+      { label: stats.darkRatio > 0.22 ? '可能有夜間照明需求' : '可能偏好明亮動線', evidence: '根據照片明暗提出環境需求線索，不能代表個人偏好或性格。', confidence: '低信心' }
+    ] : [
+      { label: '可能長時間使用工作站', evidence: '畫面呈現桌面、螢幕或工作區；實際使用時間與工作內容需由本人確認。', confidence: '低信心' },
+      { label: stats.edgeDensity > 0.08 ? '可能有多物品同時取用的需求' : '可能偏好保留清楚桌面', evidence: '只能描述照片中的物品分布，不能據此判定個性或整潔程度。', confidence: '低信心' }
+    ],
     limitations: '這是後端暫時無法連線時的瀏覽器展示分析，只使用照片的基本影像特徵，不等同 Gemini 視覺理解或專業現場評估。'
   };
 }
@@ -185,6 +217,7 @@ function setWaitingResult() {
   riskBadge.className = 'result-badge';
   scoreMessage.textContent = '請先選擇一張環境照片，分析結果會顯示在這裡。';
   riskList.innerHTML = '<div class="empty-result">選擇照片後，這裡會顯示 AI 辨識到的風險項目。</div>';
+  renderHabitInsights([]);
 }
 
 function renderMode() {
