@@ -38,11 +38,34 @@ def normalise(value: dict[str, Any], mode: str) -> dict[str, Any]:
     clean = []
     for item in hazards[:4]:
         if isinstance(item, dict):
-            clean.append({"name": str(item.get("name") or "照片中暫未能確認的風險"), "location": str(item.get("location") or "照片無法確認"), "evidence": str(item.get("evidence") or "照片資訊不足"), "why_it_matters": str(item.get("why_it_matters") or "需要現場確認"), "action_now": str(item.get("action_now") or "請補拍清楚照片"), "priority": str(item.get("priority") or "建議"), "confidence": str(item.get("confidence") or "低信心"), "verify": str(item.get("verify") or "確認尺寸與穩固度")})
+            clean.append({
+                "name": str(item.get("name") or "照片中暫未能確認的風險"),
+                "location": str(item.get("location") or "照片無法確認"),
+                "evidence": str(item.get("evidence") or "照片資訊不足"),
+                "why_it_matters": str(item.get("why_it_matters") or "需要現場確認"),
+                "action_now": str(item.get("action_now") or "請補拍清楚照片"),
+                "priority": str(item.get("priority") or "建議"),
+                "confidence": str(item.get("confidence") or "低信心"),
+                "verify": str(item.get("verify") or "確認尺寸與穩固度"),
+            })
     habits = value.get("habit_insights") if isinstance(value.get("habit_insights"), list) else []
-    habits = [{"label": str(x.get("label") or "可能的使用方式"), "evidence": str(x.get("evidence") or "請詢問本人確認"), "confidence": "低信心"} for x in habits[:3] if isinstance(x, dict)]
+    habits = [
+        {"label": str(x.get("label") or "可能的使用方式"), "evidence": str(x.get("evidence") or "請詢問本人確認"), "confidence": "低信心"}
+        for x in habits[:3] if isinstance(x, dict)
+    ]
     detected = value.get("detected_mode") if value.get("detected_mode") in {"home", "desk"} else ("home" if mode == "home" else "desk")
-    return {"title": value.get("title") or "CGU AI 環境初步評估", "detected_mode": detected, "score": score, "risk_level": level, "summary": value.get("summary") or "請依風險清單逐項確認。", "hazards": clean, "habit_insights": habits, "zero_cost_tips": [str(x) for x in (value.get("zero_cost_tips") or [])[:4]], "recommended_aids": [str(x) for x in (value.get("recommended_aids") or [])[:4]], "limitations": value.get("limitations") or "單張照片不能取代專業現場評估。"}
+    return {
+        "title": value.get("title") or "CGU AI 環境初步評估",
+        "detected_mode": detected,
+        "score": score,
+        "risk_level": level,
+        "summary": value.get("summary") or "請依風險清單逐項確認。",
+        "hazards": clean,
+        "habit_insights": habits,
+        "zero_cost_tips": [str(x) for x in (value.get("zero_cost_tips") or [])[:4]],
+        "recommended_aids": [str(x) for x in (value.get("recommended_aids") or [])[:4]],
+        "limitations": value.get("limitations") or "單張照片不能取代專業現場評估。",
+    }
 
 def cgu_request(image_b64: str | None, mime: str | None, text: str) -> str:
     if not CGU_API_KEY:
@@ -51,7 +74,12 @@ def cgu_request(image_b64: str | None, mime: str | None, text: str) -> str:
     if image_b64 and mime:
         content.append({"type": "image_url", "image_url": {"url": "data:" + mime + ";base64," + image_b64}})
     content.append({"type": "text", "text": text})
-    response = requests.post(CGU_BASE_URL + "/chat/completions", headers={"Authorization": "Bearer " + CGU_API_KEY, "Content-Type": "application/json"}, json={"model": CGU_MODEL, "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": content}], "temperature": 0.2, "max_completion_tokens": 4096}, timeout=90)
+    response = requests.post(
+        CGU_BASE_URL + "/chat/completions",
+        headers={"Authorization": "Bearer " + CGU_API_KEY, "Content-Type": "application/json"},
+        json={"model": CGU_MODEL, "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": content}], "temperature": 0.2, "max_completion_tokens": 4096},
+        timeout=90,
+    )
     if not response.ok:
         app.logger.error("CGU request failed: %s %s", response.status_code, response.text[:1000])
         response.raise_for_status()
@@ -90,11 +118,14 @@ def analyze():
 def chat():
     body = request.get_json(silent=True) or {}
     question = str(body.get("question", "")).strip()
-    mode = body.get("mode", "auto") if body.get("mode") in {"auto", "desk", "home"} else "auto"
     if not question:
         return jsonify({"error": "question is required"}), 400
     try:
-        raw = cgu_request(None, None, json.dumps({"question": question, "analysis": body.get("analysis") or {}}, ensure_ascii=False) + "\\n只輸出 JSON：{\\"answer\\":\\"繁體中文回答\\"}")
+        prompt = json.dumps(
+            {"question": question, "analysis": body.get("analysis") or {}},
+            ensure_ascii=False,
+        ) + '\n只輸出 JSON：{"answer":"繁體中文回答"}'
+        raw = cgu_request(None, None, prompt)
         return jsonify({"answer": extract_json(raw).get("answer") or "請依照片風險逐項改善。"})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 502
