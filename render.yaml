@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: homesafe-ai-api
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: gunicorn --chdir backend app:app
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: ALLOWED_ORIGINS
+        value: https://jiacian77.github.io,http://localhost:8000,http://127.0.0.1:8000

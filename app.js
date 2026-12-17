@@ -18,6 +18,12 @@ const chatReplies = document.getElementById('chatReplies');
 let currentMode = 'desk';
 let photoUrl = null;
 let analyzed = false;
+let selectedFile = null;
+let currentAnalysis = null;
+
+// Set this to your Render URL after deploying the backend. Until then the
+// website automatically keeps using the local exhibition/demo result.
+const API_BASE_URL = window.HOMESAFE_API_URL || 'https://homesafe-ai-api.onrender.com';
 
 const datasets = {
   desk: {
@@ -49,7 +55,12 @@ const datasets = {
 };
 
 function renderRisks(items) {
-  riskList.innerHTML = items.map((risk, index) => `<div class="risk-item"><span class="risk-index">${index + 1}</span><div><h4>${risk[0]}</h4><p>${risk[1]}</p></div><span class="risk-level ${risk[2] === '建議' ? 'good' : ''}">${risk[2]}</span></div>`).join('');
+  riskList.innerHTML = items.map((risk, index) => {
+    const name = Array.isArray(risk) ? risk[0] : risk.name;
+    const reason = Array.isArray(risk) ? risk[1] : risk.reason;
+    const priority = Array.isArray(risk) ? risk[2] : (risk.priority || '建議');
+    return `<div class="risk-item"><span class="risk-index">${index + 1}</span><div><h4>${name}</h4><p>${reason}</p></div><span class="risk-level ${priority === '建議' || priority === '已改善' ? 'good' : ''}">${priority}</span></div>`;
+  }).join('');
 }
 
 function setResult(score, isImproved = false) {
@@ -93,6 +104,7 @@ uploadZone.addEventListener('drop', event => handlePhoto(event.dataTransfer.file
 
 function handlePhoto(file) {
   if (!file || !file.type.startsWith('image/')) return;
+  selectedFile = file;
   if (photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl = URL.createObjectURL(file);
   uploadZone.classList.add('has-photo');
@@ -112,6 +124,13 @@ function handlePhoto(file) {
 analyzeButton.addEventListener('click', () => {
   analyzeButton.disabled = true;
   analyzeButton.innerHTML = '正在分析影像 <span>…</span>';
+  if (selectedFile) {
+    analyzeWithApi(selectedFile).finally(() => {
+      analyzeButton.disabled = false;
+      analyzeButton.innerHTML = analyzed ? '已完成分析 <span>✓</span>' : '開始分析 <span>✦</span>';
+    });
+    return;
+  }
   setTimeout(() => {
     analyzed = true;
     setResult(datasets[currentMode].improvedScore, true);
@@ -120,8 +139,37 @@ analyzeButton.addEventListener('click', () => {
   }, 850);
 });
 
+async function analyzeWithApi(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('mode', currentMode);
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/analyze`, { method: 'POST', body: formData });
+    if (!response.ok) throw new Error('API response was not OK');
+    const result = await response.json();
+    if (result.error) throw new Error(result.error);
+    currentAnalysis = result;
+    analyzed = true;
+    scoreValue.textContent = result.score;
+    resultTitle.textContent = result.title;
+    scoreMessage.textContent = result.summary;
+    riskBadge.textContent = result.risk_level;
+    riskBadge.className = `result-badge ${result.score >= 80 ? 'low' : result.score < 60 ? 'high' : ''}`;
+    renderRisks(result.hazards || []);
+  } catch (error) {
+    // Keep the poster-demo usable if Render is sleeping, unavailable, or not
+    // configured yet. No image is sent anywhere in this fallback path.
+    currentAnalysis = null;
+    analyzed = true;
+    setResult(datasets[currentMode].improvedScore, true);
+    scoreMessage.textContent = '目前使用展示模式；後端未連線，以下為示範結果';
+  }
+}
+
 resetButton.addEventListener('click', () => {
   analyzed = false;
+  currentAnalysis = null;
+  selectedFile = null;
   if (photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl = null;
   uploadZone.classList.remove('has-photo');
@@ -142,9 +190,35 @@ const cannedReplies = [
 function replyTo(question) {
   const q = question.trim();
   if (!q) return;
+  if (currentAnalysis) {
+    askApi(q).catch(() => replyWithCanned(q));
+    return;
+  }
+  replyWithCanned(q);
+}
+
+function replyWithCanned(q) {
   const match = cannedReplies.find(item => q.includes(item[0]));
   const reply = match ? match[1] : '我會先建議你從最常使用、最容易發生滑倒或絆倒的區域開始拍攝。若要做精確尺寸或輔具選擇，請再請職能治療師或物理治療師現場評估。';
   chatReplies.innerHTML = `<div class="reply-bubble"><b>安居 AI 顧問</b><br />${reply}</div>`;
+  questionInput.value = '';
+}
+
+async function askApi(question) {
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, mode: currentMode, analysis: currentAnalysis })
+  });
+  if (!response.ok) throw new Error('API response was not OK');
+  const result = await response.json();
+  if (result.error) throw new Error(result.error);
+  const bubble = document.createElement('div');
+  bubble.className = 'reply-bubble';
+  const title = document.createElement('b');
+  title.textContent = '安居 AI 顧問';
+  bubble.append(title, document.createElement('br'), document.createTextNode(result.answer || '請再換個方式提問。'));
+  chatReplies.replaceChildren(bubble);
   questionInput.value = '';
 }
 

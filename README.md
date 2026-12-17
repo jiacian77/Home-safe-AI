@@ -1,6 +1,6 @@
 # 安居 AI HomeSafe AI 展示網站
 
-這是一個可直接用瀏覽器開啟的靜態展示版，適合期末海報展現場展示。網站包含：
+這是一個可直接用瀏覽器開啟的安居 AI 展示網站，包含前端展示頁與可部署的 Flask + Gemini Vision 後端。網站包含：
 
 - 長輩居家防跌／宿舍辦公人體工學雙模式
 - 照片拖曳、選擇與本機預覽
@@ -19,9 +19,24 @@ python3 -m http.server 8000
 
 再開啟 `http://localhost:8000`。
 
-## 升級成真正 Gemini API 版本
+## 部署真正 Gemini API 版本
 
-目前的分析結果是「展示模式」，不會將照片送出。正式版本可依報告中的架構加入 Flask 後端，將上傳的圖片與模式送到 `/api/analyze`，再由後端讀取環境變數中的 `GEMINI_API_KEY`，呼叫 Gemini Vision 並回傳固定 JSON。API 金鑰不要放在 GitHub Pages 的前端程式碼中。
+後端位於 `backend/`，提供：
+
+- `POST /api/analyze`：上傳圖片與 `mode=desk` 或 `mode=home`
+- `POST /api/chat`：根據本次分析進行延伸問答
+- `GET /api/health`：檢查服務與金鑰是否已設定
+
+請在 Render 建立 Web Service，設定：
+
+```text
+Build Command: pip install -r backend/requirements.txt
+Start Command: gunicorn --chdir backend app:app
+```
+
+再於 Render 的 Environment Variables 設定 `GEMINI_API_KEY`。API 金鑰不要放在 GitHub Pages 的前端程式碼中。部署完成後，將 `app.js` 的 `API_BASE_URL` 改成 Render 服務網址，再提交到 GitHub。
+
+目前若 Render 尚未部署或暫時無法連線，前端會自動回到展示模式。
 
 ## 交件前需要補上的內容
 
